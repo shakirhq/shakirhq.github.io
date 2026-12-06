@@ -275,10 +275,10 @@ html.cur-text .cur{opacity:0!important}
 .tb.paused .prog i.run::after{animation-play-state:paused}
 @keyframes prog{to{transform:scaleX(1)}}
 .slide h3,.slide p{transition:opacity .5s,transform .6s cubic-bezier(.2,.7,.2,1)}
-.slide:not(.on) h3,.slide:not(.on) p{opacity:0;transform:translateY(14px)}
-.slide.on .tile{animation:pop .55s cubic-bezier(.3,1.5,.5,1) both;animation-delay:calc(.12s + var(--i) * 60ms)}
+.slide.anim h3,.slide.anim p{animation:rise .55s cubic-bezier(.2,.7,.2,1) both}.slide.anim p{animation-delay:.06s}
+.slide.anim .tile{animation:pop .55s cubic-bezier(.3,1.5,.5,1) both;animation-delay:calc(.12s + var(--i) * 60ms)}
 @keyframes pop{from{opacity:0;transform:translateY(18px) scale(.8)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.track{flex-direction:column;overflow:visible}.slide{min-height:0;padding:20px 8px}.slide:not(.on) h3,.slide:not(.on) p{opacity:1;transform:none}.prog{display:none}}
+@media (prefers-reduced-motion:reduce){.track{flex-direction:column;overflow:visible}.slide{min-height:0;padding:20px 8px}.prog{display:none}}
 .slide{flex:0 0 100%;min-width:0;scroll-snap-align:start;display:grid;justify-items:center;align-content:center;text-align:center;padding:26px 8px 18px;min-height:300px}
 .slide h3{font-size:clamp(28px,3.4vw,40px)}
 .slide p{margin:8px 0 26px;color:var(--mute);font-size:15px}
@@ -631,9 +631,10 @@ const bars = [...prog.children];
 const DUR = 4000;
 prog.style.setProperty('--dur', DUR + 'ms');
 let cur = 0, timer = 0, left = DUR, started = 0, paused = false, inView = false;
-const mark = i => {
+const mark = (i, animate) => {
   cur = i;
-  slides.forEach((sl, k) => sl.classList.toggle('on', k === i));
+  slides.forEach((sl, k) => { sl.classList.toggle('on', k === i); if (animate || k !== i) sl.classList.remove('anim'); });
+  if (animate && !reduceMotion) { void slides[i].offsetWidth; slides[i].classList.add('anim'); }
   bars.forEach((b, k) => { b.classList.remove('run'); b.classList.toggle('done', k < i); });
   void prog.offsetWidth;
   if (!reduceMotion) bars[i].classList.add('run');
@@ -641,7 +642,7 @@ const mark = i => {
 const goTo = i => {
   const n = (i + slides.length) % slides.length;
   track.scrollTo({left: slides[n].offsetLeft - track.offsetLeft, behavior: reduceMotion ? 'auto' : 'smooth'});
-  mark(n); restart();
+  mark(n, true); restart();
 };
 const schedule = ms => { clearTimeout(timer); started = Date.now(); left = ms; timer = setTimeout(() => goTo(cur + 1), ms); };
 const restart = () => { if (!reduceMotion && inView && !paused) schedule(DUR); else left = DUR; };
@@ -654,12 +655,12 @@ track.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { e.prevent
 let scrollIdle = 0;
 track.addEventListener('scroll', () => { clearTimeout(scrollIdle); scrollIdle = setTimeout(() => {
   const i = Math.round((track.scrollLeft) / track.clientWidth);
-  if (i !== cur && slides[i]) { mark(i); if (!paused) restart(); }
+  if (i !== cur && slides[i]) { mark(i, false); if (!paused) restart(); }
 }, 120); }, {passive:true});
 /* only play while the toolbox is on screen */
 const viewObs = new IntersectionObserver(es => es.forEach(e => {
   inView = e.isIntersecting;
-  if (inView && !paused && !reduceMotion) { mark(cur); schedule(DUR); } else clearTimeout(timer);
+  if (inView && !paused && !reduceMotion) { if (!slides[cur].classList.contains('anim')) mark(cur, true); schedule(DUR); } else clearTimeout(timer);
 }), {threshold: .35});
 viewObs.observe(tbBox);
 mark(0);
