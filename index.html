@@ -416,10 +416,11 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
 
 const toTop = () => { if (!location.hash) scrollTo({top: 0, left: 0, behavior: 'instant'}); };
 toTop(); [150, 600, 1200, 2000].forEach(ms => setTimeout(toTop, ms));
-/* custom cursor: mouse and trackpad only, off for reduced motion */
+/* custom cursor: mouse and trackpad only, off for reduced motion.
+   The native pointer stays visible until the page knows where the mouse is,
+   so there is never a moment with no cursor at all (e.g. right after a reload). */
 if (window.matchMedia('(hover: hover) and (pointer: fine)').matches && !reduceMotion) {
   const dot = document.getElementById('curDot'), ring = document.getElementById('curRing');
-  root.classList.add('cur-ready');
   let mx = -100, my = -100, rx = -100, ry = -100, curRaf = 0;
   const HOVER = 'a, button, .tile, .oi, [role=option], .w button, .chip, label';
   const curLoop = () => {
@@ -427,20 +428,27 @@ if (window.matchMedia('(hover: hover) and (pointer: fine)').matches && !reduceMo
     ring.style.transform = `translate3d(${rx}px, ${ry}px, 0)`;
     curRaf = (Math.abs(mx - rx) + Math.abs(my - ry) > .1) ? requestAnimationFrame(curLoop) : 0;
   };
-  addEventListener('pointermove', e => {
-    if (e.pointerType !== 'mouse') return;
+  const place = e => {
+    if (e.pointerType && e.pointerType !== 'mouse') return;
     mx = e.clientX; my = e.clientY;
     dot.style.transform = `translate3d(${mx}px, ${my}px, 0)`;
-    if (!root.classList.contains('cur-on')) { rx = mx; ry = my; root.classList.add('cur-on'); }
-    const t = e.target;
+    if (!root.classList.contains('cur-on')) {
+      rx = mx; ry = my; ring.style.transform = `translate3d(${rx}px, ${ry}px, 0)`;
+      root.classList.add('cur-ready', 'cur-on');
+    }
+    const t = e.target instanceof Element ? e.target : document.body;
     root.classList.toggle('cur-text', !!t.closest('input, textarea'));
     root.classList.toggle('cur-hover', !!t.closest(HOVER) && !t.closest('input, textarea'));
     if (!curRaf) curRaf = requestAnimationFrame(curLoop);
-  }, {passive: true});
+  };
+  /* any of these can tell us where the mouse is; mouseover/pointerover also fire
+     when the page or the splash changes underneath a still mouse */
+  ['pointermove', 'pointerover', 'mouseover', 'pointerdown'].forEach(ev => addEventListener(ev, place, {passive: true}));
   addEventListener('pointerdown', () => root.classList.add('cur-down'));
   addEventListener('pointerup', () => root.classList.remove('cur-down'));
-  document.addEventListener('pointerleave', () => root.classList.remove('cur-on'));
-  addEventListener('blur', () => root.classList.remove('cur-on'));
+  const hideCur = () => root.classList.remove('cur-on', 'cur-ready');
+  document.documentElement.addEventListener('mouseleave', hideCur);
+  addEventListener('blur', hideCur);
 }
 
 /* splash: counter, skip on click, then remove */

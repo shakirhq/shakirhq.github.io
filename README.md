@@ -6,8 +6,8 @@ My personal portfolio: a single-page site that shows my work as a software devel
 
 ## Features
 
-- Black-and-white design with light and dark mode (remembers the visitor's choice)
-- Splash screen with an animated logo (shown once per visit, skipped for reduced motion)
+- Black-and-white design, light by default, with a dark mode that remembers the visitor's choice
+- Splash screen with an animated logo in the visitor's chosen theme (skipped for reduced motion)
 - Rotating headline and an orbit of tool logos that link to their official docs
 - Project case studies (challenge, what I built, outcome)
 - Auto-playing toolbox carousel grouped by category
